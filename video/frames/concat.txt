@@ -1,0 +1,15 @@
+file 'f00.png'
+duration 6
+file 'f01.png'
+duration 10
+file 'f02.png'
+duration 11
+file 'f03.png'
+duration 13
+file 'f04.png'
+duration 10
+file 'f05.png'
+duration 12
+file 'f06.png'
+duration 7.5345
+file 'f06.png'

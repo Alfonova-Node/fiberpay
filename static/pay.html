@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FiberPay checkout</title>
+<style>
+:root{--bg:#0b0d10;--card:#14181d;--line:#242a31;--txt:#e8edf2;--mut:#8b97a3;--acc:#8cdd00;--acc2:#00d4aa}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:radial-gradient(900px 500px at 50% -20%,#17210d 0,#0b0d10 60%);color:var(--txt);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Inter,sans-serif;padding:24px}
+.card{width:min(520px,100%);background:linear-gradient(180deg,#161b21,#11151a);border:1px solid var(--line);border-radius:20px;padding:28px;box-shadow:0 20px 60px #0008}
+.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}
+.brand{display:flex;gap:10px;align-items:center;font-weight:800;letter-spacing:-.02em}
+.logo{width:28px;height:28px;border-radius:8px;background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:0 0 18px #8cdd0055}
+.tag{font-size:11px;padding:5px 9px;border-radius:999px;border:1px solid #2b333c;color:#a8b4c0;text-transform:uppercase;letter-spacing:.06em}
+.tag.paid{color:#b6f36a;border-color:#3b5320;background:#17210d}
+.tag.processing{color:#7fe7d4;border-color:#1d4a43;background:#0c1c1a}
+.tag.pending{color:#e7d37f;border-color:#4a4320;background:#1c190c}
+.tag.failed{color:#ff9a9a;border-color:#5a2626;background:#1d0f0f}
+.amount{font-size:42px;font-weight:850;letter-spacing:-.04em;margin:8px 0 2px}
+.amount span{font-size:18px;color:var(--mut);font-weight:600}
+.desc{color:var(--mut);margin-bottom:22px}
+.inv{background:#0c0f13;border:1px solid #2a323b;border-radius:12px;padding:12px;font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;color:#9fb0c0;word-break:break-all;max-height:110px;overflow:auto}
+.copy{margin-top:10px;background:#1b2129;color:#cdd8e2;border:1px solid #2c353f;border-radius:9px;padding:9px 12px;font-size:13px;cursor:pointer;width:auto}
+button.pay{margin-top:18px;width:100%;background:linear-gradient(180deg,#9cf000,#79c000);color:#0a1200;font-weight:850;border:0;border-radius:11px;padding:14px;font-size:15px;cursor:pointer}
+button.pay:disabled{opacity:.45;cursor:default}
+.note{margin-top:14px;color:#5f6a75;font-size:12px}
+.receipt{display:none;text-align:center;padding:14px 0 4px}
+.receipt .check{width:64px;height:64px;border-radius:50%;background:#17210d;border:1px solid #3b5320;display:grid;place-items:center;margin:0 auto 14px;font-size:30px;color:var(--acc)}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid #2b333c;border-top-color:var(--acc2);border-radius:50%;animation:s .8s linear infinite;vertical-align:-1px;margin-right:6px}
+@keyframes s{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="top"><div class="brand"><div class="logo"></div>FiberPay</div><div id="tag" class="tag pending">pending</div></div>
+  <div id="main">
+    <div class="amount"><span id="amt">…</span> <span>CKB</span></div>
+    <div id="desc" class="desc">Loading invoice…</div>
+    <div class="inv" id="inv">…</div>
+    <button class="copy" id="copy">Copy invoice</button>
+    <button class="pay" id="pay">Pay with demo Fiber wallet</button>
+    <div class="note">This is a real Fiber invoice on CKB testnet. Any Fiber wallet can pay it. The demo wallet button uses a second local node.</div>
+  </div>
+  <div id="receipt" class="receipt">
+    <div class="check">✓</div>
+    <div style="font-size:20px;font-weight:800;margin-bottom:4px">Payment received</div>
+    <div class="desc" id="rdesc">Settled instantly over Fiber.</div>
+    <div class="inv" id="rhash"></div>
+  </div>
+</div>
+<script>
+const ID="{{ID}}";const $=s=>document.querySelector(s);
+let inv=null, timer=null;
+function tag(st){$('#tag').className='tag '+st;$('#tag').textContent=st}
+async function load(){
+  const r=await fetch('/api/invoices/'+ID);
+  if(!r.ok){$('#desc').textContent='Invoice not found';return}
+  inv=await r.json();
+  $('#amt').textContent=inv.amount_ckb;
+  $('#desc').textContent=inv.description||'Fiber payment';
+  $('#inv').textContent=inv.invoice;
+  const st=inv.live_status||inv.status;
+  tag(st);
+  if(st==='paid'){
+    $('#main').style.display='none';$('#receipt').style.display='block';
+    $('#rdesc').textContent=(inv.description||'Payment')+' · '+inv.amount_ckb+' CKB';
+    $('#rhash').textContent='payment_hash '+inv.payment_hash;
+    clearInterval(timer);
+  } else if(st==='processing'){
+    $('#pay').disabled=true;$('#pay').innerHTML='<span class="spin"></span>Settling…';
+  }
+}
+$('#copy').onclick=async()=>{if(!inv)return;await navigator.clipboard.writeText(inv.invoice);$('#copy').textContent='Copied';setTimeout(()=>$('#copy').textContent='Copy invoice',1400)};
+$('#pay').onclick=async()=>{
+  $('#pay').disabled=true;$('#pay').innerHTML='<span class="spin"></span>Paying…';
+  try{
+    const r=await fetch('/api/demo-pay/'+ID,{method:'POST'});
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.detail||d.error||'payment failed');
+    tag('processing');
+    setTimeout(load,1200);
+  }catch(e){$('#pay').disabled=false;$('#pay').textContent='Pay with demo Fiber wallet';alert('Payment error: '+e.message)}
+};
+load();timer=setInterval(load,2500);
+</script>
+</body></html>

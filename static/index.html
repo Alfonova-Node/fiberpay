@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FiberPay — instant CKB checkout</title>
+<style>
+:root{--bg:#0b0d10;--card:#14181d;--line:#242a31;--txt:#e8edf2;--mut:#8b97a3;--acc:#8cdd00;--acc2:#00d4aa}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(1200px 600px at 80% -10%,#17210d 0,#0b0d10 55%);color:var(--txt);font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Inter,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:40px 20px 80px}
+header{display:flex;align-items:center;justify-content:space-between;margin-bottom:40px}
+.brand{display:flex;gap:12px;align-items:center;font-weight:800;font-size:20px;letter-spacing:-.02em}
+.logo{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:0 0 24px #8cdd0055}
+.pill{font-size:12px;color:var(--acc);border:1px solid #2e4020;background:#141d0e;padding:6px 10px;border-radius:999px}
+h1{font-size:34px;line-height:1.1;letter-spacing:-.03em;margin:0 0 12px}
+.sub{color:var(--mut);max-width:620px;margin:0 0 32px}
+.grid{display:grid;grid-template-columns:1.05fr .95fr;gap:20px}
+@media(max-width:760px){.grid{grid-template-columns:1fr}}
+.card{background:linear-gradient(180deg,#151a20,#11151a);border:1px solid var(--line);border-radius:16px;padding:22px;box-shadow:0 12px 40px #0006}
+label{display:block;font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.08em;margin:0 0 8px}
+input,textarea{width:100%;background:#0c0f13;color:var(--txt);border:1px solid #2a323b;border-radius:10px;padding:12px 13px;font:inherit;outline:none}
+input:focus,textarea:focus{border-color:#4d6b2a;box-shadow:0 0 0 3px #8cdd0014}
+.row{display:flex;gap:12px}.row>*{flex:1}
+button{margin-top:16px;width:100%;background:linear-gradient(180deg,#9cf000,#79c000);color:#0a1200;font-weight:800;border:0;border-radius:10px;padding:13px;font-size:15px;cursor:pointer;transition:.15s}
+button:hover{filter:brightness(1.08)}button:disabled{opacity:.5;cursor:default}
+.list{margin-top:8px;display:flex;flex-direction:column;gap:10px;max-height:420px;overflow:auto}
+.item{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#0f1317}
+.item .amt{font-weight:800}.item .desc{font-size:13px;color:var(--mut)}
+.tag{font-size:11px;padding:4px 8px;border-radius:999px;border:1px solid #2b333c;color:#a8b4c0}
+.tag.paid{color:#b6f36a;border-color:#3b5320;background:#17210d}
+.tag.processing{color:#7fe7d4;border-color:#1d4a43;background:#0c1c1a}
+.tag.failed{color:#ff9a9a;border-color:#5a2626;background:#1d0f0f}
+a{color:var(--acc2);text-decoration:none}
+.foot{margin-top:28px;color:#5f6a75;font-size:12px}
+.empty{color:var(--mut);font-size:13px;padding:16px 4px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand"><div class="logo"></div>FiberPay</div>
+  <div class="pill">Fiber Network · CKB Testnet</div>
+</header>
+<h1>Instant checkout on Fiber.</h1>
+<p class="sub">Create a payment link in one click. Customers pay over the Fiber payment network with near-zero fees and instant finality. No card, no bank, no waiting.</p>
+<div class="grid">
+  <div class="card">
+    <label>New payment</label>
+    <div class="row">
+      <div><label>Amount (CKB)</label><input id="amt" type="number" min="0.0001" step="0.1" value="1"></div>
+      <div><label>Currency</label><input value="CKB / Fibt" disabled></div>
+    </div>
+    <label style="margin-top:14px">Description</label>
+    <input id="desc" placeholder="Coffee, API credits, merch…" value="FiberPay demo payment">
+    <button id="create">Create payment link</button>
+    <div id="out" class="foot"></div>
+  </div>
+  <div class="card">
+    <label>Recent payments</label>
+    <div id="list" class="list"><div class="empty">Loading…</div></div>
+  </div>
+</div>
+<div class="foot">FiberPay runs a Fiber node and issues BOLT-style invoices. Payments settle peer-to-peer; this dashboard only reads channel state.</div>
+</div>
+<script>
+const $=s=>document.querySelector(s);
+function tag(st){return `<span class="tag ${st}">${st}</span>`}
+async function load(){
+  const r=await fetch('/api/invoices');const d=await r.json();
+  $('#list').innerHTML=d.length?d.map(x=>`<div class="item"><div><div class="amt">${x.amount_ckb} CKB ${tag(x.live_status||x.status)}</div><div class="desc">${x.description||''} · <a href="/pay/${x.id}">open</a></div></div><div class="desc">${new Date(x.created_at*1000).toLocaleTimeString()}</div></div>`).join(''):'<div class="empty">No payments yet.</div>';
+}
+$('#create').onclick=async()=>{
+  $('#create').disabled=true;
+  try{
+    const r=await fetch('/api/invoices',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({amount_ckb:+$('#amt').value,description:$('#desc').value})});
+    const d=await r.json();
+    if(!r.ok)throw new Error(d.detail||'failed');
+    $('#out').innerHTML=`Payment link: <a href="${d.pay_url}">${d.pay_url}</a>`;
+    load();
+  }catch(e){$('#out').textContent='Error: '+e.message}
+  $('#create').disabled=false;
+};
+load();setInterval(load,4000);
+</script>
+</body></html>
