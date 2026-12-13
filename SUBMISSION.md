@@ -6,7 +6,7 @@
 
 ## Links
 
-- **Live product:** https://quotes-christmas-copyright-hurricane.trycloudflare.com
+- **Live product:** https://fiberpay.alfonodes.cc.cd
 - **Code & docs:** https://github.com/Alfonova-Node/fiberpay
 - **Demo video:** `video/demo_fiberpay.mp4` (69s, narrated)
 

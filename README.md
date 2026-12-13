@@ -4,7 +4,7 @@
 
 FiberPay is a merchant payment product built on [Fiber Network](https://www.fiber.world), the payment-channel network for CKB. A merchant creates a payment link in one click; the customer pays a real Fiber invoice; the merchant dashboard settles the moment the payment is delivered on-chain.
 
-- **Live demo:** https://quotes-christmas-copyright-hurricane.trycloudflare.com
+- **Live demo:** https://fiberpay.alfonodes.cc.cd
 - **Network:** Nervos CKB testnet (Fiber v0.10.1)
 - **Track:** Show Me the Use Case — Fiber Network Product Hackathon
 
